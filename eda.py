@@ -82,3 +82,18 @@ for column in categorical_features:
     plt.tight_layout()
     plt.show()
 
+print("\nData Types:")
+print(df.dtypes)
+categorical_features = [
+    "sex",
+    "cp",
+    "fbs",
+    "restecg",
+    "exang",
+    "slope",
+    "ca",
+    "thal"
+]
+for column in categorical_features:
+    print(f"\nUnique values in {column}:")
+    print(sorted(df[column].unique()))
