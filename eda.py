@@ -1,4 +1,4 @@
-import pandas as pd
+﻿import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -20,19 +20,19 @@ for column in features:
     plt.title(f'Distribution of {column}')
     plt.xlabel(column)
     plt.ylabel('Density')
-    plt.show()
+    plt.show(block=True)
     plt.figure(figsize=(8, 6))
     sns.boxplot(data=df, y=column, color='violet', width=0.5)
     plt.title(f'Boxplot of {column}')
     plt.ylabel(column)
-    plt.show()
+    plt.show(block=True)
 correlation_matrix = df.corr()
 print("\nCorrelation matrix:\n", correlation_matrix)
 plt.figure(figsize=(10, 8))
 sns.heatmap(correlation_matrix, annot=True, cmap='viridis', fmt='.2f', linewidths=0.7, linecolor='black')
 plt.title('Correlation Matrix Heatmap')
 plt.tight_layout()
-plt.show()
+plt.show(block=True)
 numerical_features = ["age","trestbps","chol","thalach","oldpeak"]
 for column in numerical_features:
 
@@ -45,7 +45,7 @@ for column in numerical_features:
     plt.ylabel(column)
 
     plt.tight_layout()
-    plt.show()
+    plt.show(block=True)
 
 categorical_features = [
     "sex",
@@ -80,7 +80,7 @@ for column in categorical_features:
     )
 
     plt.tight_layout()
-    plt.show()
+    plt.show(block=True)
 
 print("\nData Types:")
 print(df.dtypes)
