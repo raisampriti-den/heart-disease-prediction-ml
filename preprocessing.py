@@ -50,3 +50,22 @@ X_train, X_test, y_train, y_test = train_test_split(
     test_size=0.2,
     random_state=42,
 )
+preprocessing_pipeline = Pipeline(
+    steps=[
+        ("preprocessor", preprocessor)
+    ]
+)
+X_train_processed = preprocessing_pipeline.fit_transform(X_train)
+X_test_processed = preprocessing_pipeline.transform(X_test)
+print("\n--- Dataset Information ---")
+print("Original dataset shape:", data.shape)
+
+print("\n--- Train-Test Split ---")
+print("X_train shape:", X_train.shape)
+print("X_test shape:", X_test.shape)
+print("y_train shape:", y_train.shape)
+print("y_test shape:", y_test.shape)
+
+print("\n--- Processed Data ---")
+print("Processed X_train shape:", X_train_processed.shape)
+print("Processed X_test shape:", X_test_processed.shape)
