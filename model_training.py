@@ -1,4 +1,5 @@
 import pandas as pd
+import joblib
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -58,6 +59,8 @@ model = Pipeline(
     ]
 )
 model.fit(X_train, y_train)
+joblib.dump(model, "heart_disease_logistic_model.joblib")
+print("Saved fitted Logistic Regression pipeline to heart_disease_logistic_model.joblib")
 y_pred = model.predict(X_test)
 # 11. Display model results
 
