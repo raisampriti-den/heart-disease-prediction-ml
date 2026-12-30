@@ -3,3 +3,8 @@ numpy
 matplotlib
 seaborn
 scikit-learn
+h5py
+scipy
+streamlit
+torch
+psutil

@@ -3,3 +3,15 @@ __pycache__/
 .venv/
 venv/
 .env
+ACDC_preprocessed/
+acdc_segmentation.pth
+acdc_segmentation_pilot.pth
+acdc_segmentation_config.json
+acdc_segmentation_best.pth
+acdc_segmentation_best_config.json
+acdc_segmentation_latest.pth
+acdc_training_curves.png
+acdc_test_segmentation_example.png
+
+acdc_segmentation_pilot_config.json
+acdc_evaluation_outputs/

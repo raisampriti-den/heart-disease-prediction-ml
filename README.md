@@ -74,6 +74,142 @@ The output includes the predicted class, a human-readable prediction, and the
 model-estimated probability for class 1. That probability is not a clinically
 calibrated personal risk estimate.
 
+## Comprehensive Cardiac Analysis System
+
+The project keeps two independent analysis paths in `cardiac_analysis_app.py`:
+
+- The Cleveland path predicts binary `condition` from the 13 clinical features
+  using the saved Logistic Regression pipeline. It also reports held-out
+  accuracy and ROC-AUC from the same stratified 80:20 split used by
+  `model_training.py`, plus Logistic Regression coefficients.
+- The ACDC path performs four-code cardiac structure segmentation using a
+  separate 2D U-Net. It does not predict the five ACDC diagnostic groups.
+
+The Cleveland and ACDC datasets do not have matched records or a common target.
+The app shows their outputs separately and never averages their probabilities
+or creates a combined diagnosis. A tuned Random Forest pipeline is used only if
+`heart_disease_random_forest.joblib` exists; that file was not present during
+the project audit.
+
+### ACDC dataset audit
+
+The local `ACDC_preprocessed` directory contains:
+
+- `ACDC_training_volumes/`: 200 HDF5 volumes for 100 patients (IDs 001–100),
+  with two cardiac frames per patient.
+- `ACDC_training_slices/`: 1,912 2D HDF5 slices for those 100 patients. Ten
+  pairs of files with `(1)` suffixes were byte-identical in the audit.
+- `ACDC_testing_volumes/`: 100 HDF5 volumes for 50 patients (IDs 101–150),
+  with two frames per patient.
+
+All files opened successfully in the audit. Volume files contain 3D `image`
+and `label` arrays; training files also contain `scribble`. Slice files
+contain 2D `image`, `label`, and `scribble` arrays. The `label` arrays use
+codes 0–3: background, right ventricle cavity, myocardium, and left ventricle
+cavity. These are segmentation codes, never diagnostic labels. The files do
+not contain patient-level NOR, MINF, DCM, HCM, or ARV labels, so this local copy
+does not support training or evaluating a five-class diagnostic classifier.
+
+The supplied HDF5 files have varying in-plane dimensions and slice counts, and
+contain no voxel-spacing or orientation metadata. The segmentation pipeline
+therefore preserves each stored slice orientation, z-score normalizes each
+slice, resizes images to 128 × 128 with bilinear interpolation, and resizes
+masks with nearest-neighbor interpolation. Physical-space resampling and
+orientation verification cannot be performed from these files.
+
+### Train and evaluate the ACDC segmentation model
+
+First, check that one volume loads and that an untrained U-Net can run inference
+without starting training:
+
+```bash
+python acdc_training.py --smoke-test
+```
+
+To explicitly start training:
+
+```bash
+python acdc_training.py --epochs 100 --batch-size 4
+```
+
+If a run is interrupted, continue from the most recent completed epoch with:
+
+```bash
+python acdc_training.py --epochs 100 --batch-size 4 --resume
+```
+
+The script splits the 100 training patient IDs into 80 training and 20
+validation patients before expanding them into slices. Both cardiac frames and
+all slices for a patient stay in the same split. It keeps patient IDs 101–150
+in the separate `ACDC_testing_volumes` folder for final segmentation
+evaluation. The script prints patient counts and checks split overlap.
+
+Training uses a compact 2D U-Net, per-slice z-score intensity normalization,
+128 × 128 image resizing, nearest-neighbor label resizing, and random flips on
+training slices only. The 80 patient training and 20 validation volumes are
+cached once; the 50 held-out testing patients are not loaded until final
+evaluation. On Windows, `num_workers=0` avoids spawn-time copies of the cached
+arrays. The script reports CPU and RAM use after each epoch. It combines
+foreground-weighted cross-entropy with soft Dice loss, tracks Dice and IoU,
+uses early stopping on validation loss, and reports held-out test Dice, IoU,
+pixel-space Hausdorff distance, and a pixel confusion matrix. Hausdorff
+distances are in pixels because physical spacing is unavailable.
+
+The existing pilot is preserved as `acdc_segmentation_pilot.pth` (with its
+config in `acdc_segmentation_pilot_config.json`). The full run writes
+`acdc_segmentation_latest.pth` atomically after every epoch for resuming and
+`acdc_segmentation_best.pth` separately whenever validation loss improves.
+`acdc_segmentation_best_config.json`, a loss plot, and a sample
+reference/prediction overlay are also saved. Generated checkpoints and raw
+ACDC files are ignored by Git.
+
+### Launch the unified app
+
+After installing the requirements, run:
+
+```bash
+streamlit run cardiac_analysis_app.py
+```
+
+The app has Clinical Analysis, MRI Analysis, and Combined Report modes. MRI
+inference accepts an HDF5 volume with a 3D `image` dataset and uses the best
+validation checkpoint when available, otherwise the preserved pilot. The
+combined view retains separate predictions and confidence values and clearly
+indicates when one modality has not been supplied. MRI segmentation confidence
+is a model score, not a diagnosis or calibrated clinical confidence.
+
+### Evaluation status and hardware
+
+The existing Logistic Regression test split yielded 90.0% accuracy and
+0.9643 ROC-AUC in the project run. A 3-epoch CPU pilot produced a best
+validation checkpoint at epoch 2. Its held-out testing results were: Dice
+0.6471 / IoU 0.4783 / Hausdorff 56.63 pixels for label 1; Dice 0.6427 / IoU
+0.4735 / Hausdorff 30.22 pixels for label 2; and Dice 0.8748 / IoU 0.7775 /
+Hausdorff 23.84 pixels for label 3. This is a pilot checkpoint, not a completed
+100-epoch training run. ACDC diagnostic classification metrics are not
+reported because diagnostic labels are absent from the local files.
+
+The compact U-Net uses 8 base channels and caches the selected volume arrays
+for a training run to avoid reopening HDF5 files for every slice. The pilot
+uses batch size 2; the full command defaults to batch size 4.
+
+The audit environment was Windows 11 with Python 3.14.1, 10 physical/16
+logical CPUs, 31.6 GB RAM (about 12.2 GB available at audit time), and no
+detected CUDA GPU. The 2D model supports CPU execution, but full training may
+take a long time on CPU. Batch size 4 is the default; reduce it if memory is
+limited. Raw MRI files should remain local and should not be committed to
+GitHub.
+
+### Dataset attribution
+
+The Cleveland dataset attribution is listed above. The ACDC data source asks
+users to cite O. Bernard et al., “Deep Learning Techniques for Automatic MRI
+Cardiac Multi-Structures Segmentation and Diagnosis: Is the Problem Solved?”
+*IEEE Transactions on Medical Imaging*, 37(11), 2514–2525, 2018,
+[doi:10.1109/TMI.2018.2837502](https://doi.org/10.1109/TMI.2018.2837502).
+See the [official ACDC challenge site](https://www.creatis.insa-lyon.fr/Challenge/acdc/)
+for dataset access and citation requirements.
+
 ## Technologies
 - Python
 - Pandas
