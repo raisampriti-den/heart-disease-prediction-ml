@@ -233,12 +233,16 @@ for label 1; Dice 0.6427 / IoU 0.4735 / Hausdorff 30.22 pixels for label 2;
 and Dice 0.8748 / IoU 0.7775 / Hausdorff 23.84 pixels for label 3. These are
 pilot results and are separate from the final full-training results below.
 
-The resumed CPU run completed 60 epochs and stopped early after 10 consecutive
-epochs without validation improvement. Its best validation checkpoint is
-epoch 50 with validation loss 0.2294. The resumed segment, from epoch 17
-through the training script's final evaluation, measured 4,297.6 seconds
-(about 71 minutes 38 seconds); duration for the earlier epoch 1–16 segment
-was not recorded, so total wall-clock time is unavailable.
+The CPU run completed all 100 requested epochs. Its best validation checkpoint
+is epoch 97 with validation loss 0.2236. An initial run early-stopped at epoch
+60 with its original patience of 10; it was resumed with patience 100 to
+complete the requested 100 epochs. The first 16 epochs took about 38
+minutes between the epoch-0 and epoch-16 checkpoint timestamps. The two
+resumed segments reported 4,297.6 seconds (epochs 17–60, including that
+segment's final test pass) and 1,041.3 seconds (epochs 61–100, including the
+final test pass). The observed active run segments total about 2 hours 7
+minutes; this excludes initial data-loading time and the idle gap between
+resume sessions.
 
 The best checkpoint was evaluated on all 50 held-out patients (100 HDF5
 volumes). Within each patient, pixel counts are pooled across both cardiac
@@ -247,12 +251,12 @@ The table reports mean patient-level metrics:
 
 | Label | Structure | Dice | IoU | Mean 3D Hausdorff |
 | --- | --- | ---: | ---: | ---: |
-| 0 | Background | 0.9968 | 0.9936 | — |
-| 1 | Right ventricle | 0.8469 | 0.7411 | 19.43 voxels |
-| 2 | Myocardium | 0.7745 | 0.6335 | 31.05 voxels |
-| 3 | Left ventricle | 0.9075 | 0.8320 | 23.10 voxels |
+| 0 | Background | 0.9971 | 0.9943 | — |
+| 1 | Right ventricle | 0.8437 | 0.7359 | 22.89 voxels |
+| 2 | Myocardium | 0.7877 | 0.6516 | 16.68 voxels |
+| 3 | Left ventricle | 0.9134 | 0.8417 | 9.79 voxels |
 
-Mean foreground Dice is 0.8430 and mean foreground IoU is 0.7355. Hausdorff
+Mean foreground Dice is 0.8483 and mean foreground IoU is 0.7431. Hausdorff
 distance is computed in 3D voxel coordinates per HDF5 volume for foreground
 classes present in both the reference and prediction, then averaged over
 valid volumes (100 per foreground class). No physical voxel spacing is
@@ -261,11 +265,12 @@ pixel-pooled test metrics on its 128 × 128 model grid; those are a different
 aggregation from the patient-level table above.
 
 Six review figures are saved under `acdc_evaluation_outputs/` for patients
-101, 110, 120, 130, 140, and 150. The central foreground-rich slices show the
-three structures roughly aligned. Visual review found small isolated false
-positive regions in some predictions and local boundary differences. All 50
-patient-level records had nonzero Dice for each foreground class; this does
-not mean every individual slice contains every structure.
+101, 110, 120, 130, 140, and 150. The selected foreground-rich slices show the
+three structures roughly aligned, with local contour and boundary differences
+in some examples. All 50 patient-level records had nonzero Dice for each
+foreground class; this does not mean every individual slice contains every
+structure. These generated MRI-derived figures and metrics stay local and are
+ignored by Git.
 
 The app and training pipeline resize each input slice to 128 × 128 and resize
 the predicted mask back to the stored image dimensions. This preserves output
