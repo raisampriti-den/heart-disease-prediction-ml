@@ -189,7 +189,6 @@ def segment_uploaded_volume(uploaded_file):
     if volume.ndim != 3:
         raise ValueError(f"Expected a 3D volume (slices, height, width), received shape {volume.shape}.")
     model, config, checkpoint_path = load_acdc_model()
-    model_input_size = tuple(config.get("image_size", [256, 256]))
     predictions: list[torch.Tensor] = []
     confidence_values = []
     with torch.no_grad():
@@ -218,7 +217,6 @@ def segment_uploaded_volume(uploaded_file):
         predicted_volume,
         float(np.mean(confidence_values)),
         config,
-        model_input_size,
         checkpoint_path,
     )
 
@@ -238,7 +236,7 @@ def render_mri_analysis():
         return
 
     try:
-        volume, predicted_volume, mean_confidence, config, model_input_size, checkpoint_path = segment_uploaded_volume(uploaded_file)
+        volume, predicted_volume, mean_confidence, config, checkpoint_path = segment_uploaded_volume(uploaded_file)
         slice_index = st.slider("MRI slice", min_value=0, max_value=volume.shape[0] - 1, value=volume.shape[0] // 2)
         figure, axes = plt.subplots(1, 2, figsize=(10, 5))
         axes[0].imshow(volume[slice_index], cmap="gray")

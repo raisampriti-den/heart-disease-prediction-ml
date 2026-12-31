@@ -21,6 +21,16 @@ https://doi.org/10.24432/C52P4X
 
 Dataset licence: CC BY 4.0.
 
+## Cleveland workflow
+
+`eda.py` summarizes the 297-row dataset, checks missing values and duplicate
+records, and plots numerical distributions, categorical counts, and feature
+relationships. `preprocessing.py` separates the 13 predictors from `condition`
+and demonstrates standardization for numerical features and one-hot encoding
+for categorical features. The Logistic Regression, Decision Tree, and Random
+Forest scripts use the same stratified 80:20 split (`random_state=42`) for
+their reported held-out comparisons.
+
 ## Predictive System
 
 The Logistic Regression model is saved as a fitted scikit-learn pipeline. It
@@ -88,8 +98,9 @@ The project keeps two independent analysis paths in `cardiac_analysis_app.py`:
 The Cleveland and ACDC datasets do not have matched records or a common target.
 The app shows their outputs separately and never averages their probabilities
 or creates a combined diagnosis. A tuned Random Forest pipeline is used only if
-`heart_disease_random_forest.joblib` exists; that file was not present during
-the project audit.
+`heart_disease_random_forest.joblib` exists. The model scripts report their
+results but do not currently save separate Decision Tree or Random Forest
+pipelines.
 
 ### ACDC dataset audit
 
@@ -146,8 +157,8 @@ evaluation. The script prints patient counts and checks split overlap.
 
 Training uses a compact 2D U-Net, per-slice z-score intensity normalization,
 128 × 128 image resizing, nearest-neighbor label resizing, and random flips on
-training slices only. The 80 patient training and 20 validation volumes are
-cached once; the 50 held-out testing patients are not loaded until final
+training slices only. The volumes for the 80 training and 20 validation
+patients are cached once; the 50 held-out testing patients are not loaded until final
 evaluation. On Windows, `num_workers=0` avoids spawn-time copies of the cached
 arrays. The script reports CPU and RAM use after each epoch. It combines
 foreground-weighted cross-entropy with soft Dice loss, tracks Dice and IoU,
@@ -165,7 +176,25 @@ ACDC files are ignored by Git.
 
 ### Launch the unified app
 
-After installing the requirements, run:
+Create a virtual environment and install the project requirements:
+
+```bash
+python -m venv .venv
+```
+
+In Windows PowerShell, activate it with:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Then install:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Launch the app from the project folder:
 
 ```bash
 streamlit run cardiac_analysis_app.py
@@ -177,17 +206,73 @@ validation checkpoint when available, otherwise the preserved pilot. The
 combined view retains separate predictions and confidence values and clearly
 indicates when one modality has not been supplied. MRI segmentation confidence
 is a model score, not a diagnosis or calibrated clinical confidence.
+The clinical form, MRI upload and overlay, and combined report were exercised
+with Streamlit AppTest using the saved Logistic Regression model and the final
+best ACDC checkpoint. The combined report keeps both results separate.
 
 ### Evaluation status and hardware
 
-The existing Logistic Regression test split yielded 90.0% accuracy and
-0.9643 ROC-AUC in the project run. A 3-epoch CPU pilot produced a best
-validation checkpoint at epoch 2. Its held-out testing results were: Dice
-0.6471 / IoU 0.4783 / Hausdorff 56.63 pixels for label 1; Dice 0.6427 / IoU
-0.4735 / Hausdorff 30.22 pixels for label 2; and Dice 0.8748 / IoU 0.7775 /
-Hausdorff 23.84 pixels for label 3. This is a pilot checkpoint, not a completed
-100-epoch training run. ACDC diagnostic classification metrics are not
-reported because diagnostic labels are absent from the local files.
+The saved Logistic Regression pipeline and the two tuned tree models were
+evaluated using the same fixed test split:
+
+| Model | Train accuracy | Test accuracy | Test ROC-AUC | Best CV ROC-AUC |
+| --- | ---: | ---: | ---: | ---: |
+| Logistic Regression | 0.8565 | 0.9000 | 0.9643 | — |
+| Decision Tree | 0.8565 | 0.8667 | 0.8945 | 0.8116 |
+| Random Forest | 0.8776 | 0.8667 | 0.9598 | 0.8920 |
+
+Decision Tree best parameters were entropy, depth 4, minimum leaf size 5,
+and minimum split size 2. Random Forest selected 200 trees, depth 4, minimum
+leaf size 5, minimum split size 2, and square-root feature selection. These
+are measurements from the existing fixed split and scripts, not clinical
+validation.
+
+A 3-epoch CPU pilot produced a best validation checkpoint at epoch 2. Its
+pilot held-out results were: Dice 0.6471 / IoU 0.4783 / Hausdorff 56.63 pixels
+for label 1; Dice 0.6427 / IoU 0.4735 / Hausdorff 30.22 pixels for label 2;
+and Dice 0.8748 / IoU 0.7775 / Hausdorff 23.84 pixels for label 3. These are
+pilot results and are separate from the final full-training results below.
+
+The resumed CPU run completed 60 epochs and stopped early after 10 consecutive
+epochs without validation improvement. Its best validation checkpoint is
+epoch 50 with validation loss 0.2294. The resumed segment, from epoch 17
+through the training script's final evaluation, measured 4,297.6 seconds
+(about 71 minutes 38 seconds); duration for the earlier epoch 1–16 segment
+was not recorded, so total wall-clock time is unavailable.
+
+The best checkpoint was evaluated on all 50 held-out patients (100 HDF5
+volumes). Within each patient, pixel counts are pooled across both cardiac
+frames and all slices; Dice and IoU are then macro-averaged across patients.
+The table reports mean patient-level metrics:
+
+| Label | Structure | Dice | IoU | Mean 3D Hausdorff |
+| --- | --- | ---: | ---: | ---: |
+| 0 | Background | 0.9968 | 0.9936 | — |
+| 1 | Right ventricle | 0.8469 | 0.7411 | 19.43 voxels |
+| 2 | Myocardium | 0.7745 | 0.6335 | 31.05 voxels |
+| 3 | Left ventricle | 0.9075 | 0.8320 | 23.10 voxels |
+
+Mean foreground Dice is 0.8430 and mean foreground IoU is 0.7355. Hausdorff
+distance is computed in 3D voxel coordinates per HDF5 volume for foreground
+classes present in both the reference and prediction, then averaged over
+valid volumes (100 per foreground class). No physical voxel spacing is
+available, so distances are not in millimetres. `acdc_training.py` also prints
+pixel-pooled test metrics on its 128 × 128 model grid; those are a different
+aggregation from the patient-level table above.
+
+Six review figures are saved under `acdc_evaluation_outputs/` for patients
+101, 110, 120, 130, 140, and 150. The central foreground-rich slices show the
+three structures roughly aligned. Visual review found small isolated false
+positive regions in some predictions and local boundary differences. All 50
+patient-level records had nonzero Dice for each foreground class; this does
+not mean every individual slice contains every structure.
+
+The app and training pipeline resize each input slice to 128 × 128 and resize
+the predicted mask back to the stored image dimensions. This preserves output
+array dimensions but can change in-plane aspect ratio during model inference.
+Changing that preprocessing now would make it inconsistent with the trained
+checkpoint; a geometry-preserving model would need its own training run and
+evaluation plan.
 
 The compact U-Net uses 8 base channels and caches the selected volume arrays
 for a training run to avoid reopening HDF5 files for every slice. The pilot
@@ -199,6 +284,12 @@ detected CUDA GPU. The 2D model supports CPU execution, but full training may
 take a long time on CPU. Batch size 4 is the default; reduce it if memory is
 limited. Raw MRI files should remain local and should not be committed to
 GitHub.
+
+The active environment has Streamlit 1.58.0 and Pillow 13.0.0; `pip check`
+reports that Streamlit requires Pillow below 13. Clinical, MRI-upload, and
+combined Streamlit tests passed with the installed versions, so no package
+was changed. To resolve the package metadata mismatch if desired, use
+`python -m pip install "Pillow<13"` after reviewing that dependency change.
 
 ### Dataset attribution
 
