@@ -27,7 +27,36 @@ FEATURE_NAMES = [
 CATEGORICAL_FEATURES = [
     "sex", "cp", "fbs", "restecg", "exang", "slope", "ca", "thal",
 ]
-
+CATEGORY_LABELS = {
+    "sex": {
+        0: "Female",
+        1: "Male",
+    },
+    "cp": {
+        0: "Typical angina",
+        1: "Atypical angina",
+        2: "Non-anginal chest pain",
+        3: "Asymptomatic",
+    },
+    "fbs": {
+        0: "120 mg/dL or below",
+        1: "Above 120 mg/dL",
+    },
+    "restecg": {
+        0: "Normal",
+        1: "ST-T wave abnormality",
+        2: "Left ventricular hypertrophy",
+    },
+    "exang": {
+        0: "No",
+        1: "Yes",
+    },
+    "slope": {
+        0: "Up-sloping",
+        1: "Flat",
+        2: "Down-sloping",
+    },
+}
 
 @st.cache_data
 def load_clinical_data():
@@ -41,58 +70,149 @@ def load_joblib_model(model_path):
 
 def render_clinical_analysis():
     st.subheader("Cleveland clinical analysis")
-    st.caption("This pathway uses the saved Logistic Regression preprocessing and model pipeline.")
+    st.caption(
+        "This pathway uses the saved Logistic Regression "
+        "preprocessing and model pipeline."
+    )
+
     data = load_clinical_data()
+
+    display_names = {
+        "age": "Age (years)",
+        "sex": "Sex",
+        "cp": "Chest pain type",
+        "trestbps": "Resting blood pressure (mmHg)",
+        "chol": "Serum cholesterol (mg/dL)",
+        "fbs": "Fasting blood sugar",
+        "restecg": "Resting ECG",
+        "thalach": "Maximum heart rate achieved (bpm)",
+        "exang": "Exercise-induced angina",
+        "oldpeak": "ST depression (oldpeak)",
+        "slope": "Slope of peak exercise ST segment",
+        "ca": "Number of major vessels (0–3)",
+        "thal": "Thal category",
+    }
+
     with st.form("clinical_form"):
         values = {}
         left, right = st.columns(2)
+
         for index, feature in enumerate(FEATURE_NAMES):
             column = left if index % 2 == 0 else right
+            label = display_names.get(feature, feature)
+
             if feature in CATEGORICAL_FEATURES:
-                categories = sorted(data[feature].dropna().unique().tolist())
+                categories = sorted(
+                    int(value)
+                    for value in data[feature].dropna().unique()
+                )
+
+                labels = CATEGORY_LABELS.get(feature, {})
+
                 values[feature] = column.selectbox(
-                    f"{feature} (dataset codes)",
+                    label,
                     options=categories,
+                    format_func=lambda code, labels=labels: (
+                        labels.get(int(code), str(int(code)))
+                    ),
                     key=f"clinical_{feature}",
                 )
+
             else:
-                default_value = float(data[feature].median())
                 values[feature] = column.number_input(
-                    feature,
-                    value=default_value,
+                    label,
+                    value=float(data[feature].median()),
                     key=f"clinical_{feature}",
                 )
+
+        st.caption(
+            "Thal uses numerical dataset categories because "
+            "their descriptions have not yet been verified."
+        )
+
+        st.caption(
+            "Use values from actual clinical, ECG, exercise-test, "
+            "or fluoroscopy reports. Do not guess medical findings."
+        )
+
         submitted = st.form_submit_button("Run clinical prediction")
 
     if submitted:
         if not LOGISTIC_MODEL_PATH.exists():
-            st.error("The Logistic Regression pipeline is missing. Run `python model_training.py` first.")
+            st.error("The Logistic Regression pipeline is missing.")
             return
+
         try:
             model = load_joblib_model(str(LOGISTIC_MODEL_PATH))
-            patient = pd.DataFrame([[values[name] for name in FEATURE_NAMES],], columns=FEATURE_NAMES)
+
+            patient = pd.DataFrame(
+                [[values[name] for name in FEATURE_NAMES]],
+                columns=FEATURE_NAMES,
+            )
+
+            for feature in CATEGORICAL_FEATURES:
+                patient[feature] = pd.to_numeric(
+                    patient[feature], errors="raise"
+                ).astype("int64")
+
+            numerical_features = [
+                name for name in FEATURE_NAMES
+                if name not in CATEGORICAL_FEATURES
+            ]
+
+            for feature in numerical_features:
+                patient[feature] = pd.to_numeric(
+                    patient[feature], errors="raise"
+                ).astype("float64")
+
+            patient = patient[FEATURE_NAMES]
+
             prediction = int(model.predict(patient)[0])
             probability = float(model.predict_proba(patient)[0, 1])
+
             result = {
                 "prediction": prediction,
                 "probability": probability,
                 "input": patient.iloc[0].to_dict(),
             }
+
             st.session_state["clinical_result"] = result
+
         except Exception as error:
             st.error(f"Could not run the clinical model: {error}")
 
     result = st.session_state.get("clinical_result")
-    if result:
-        label = "No Heart Disease" if result["prediction"] == 0 else "Heart Disease"
-        st.success(f"Clinical model prediction: {label}")
-        st.metric("Predicted class", result["prediction"])
-        st.metric("Model-estimated probability of class 1", f"{result['probability']:.2%}")
-        st.caption("This probability is not a clinically calibrated personal risk estimate.")
-        st.write("Input features used:")
-        st.dataframe(pd.DataFrame([result["input"]]), hide_index=True, width="stretch")
-        show_clinical_explanations(result["input"])
 
+    if result:
+        label = (
+            "No Heart Disease"
+            if result["prediction"] == 0
+            else "Heart Disease"
+        )
+
+        st.success(f"Clinical model prediction: {label}")
+
+        st.metric("Predicted class", result["prediction"])
+
+        st.metric(
+            "Model-estimated probability of class 1",
+            f"{result['probability']:.2%}",
+        )
+
+        st.caption(
+            "This probability is not a clinically calibrated "
+            "personal risk estimate."
+        )
+
+        st.write("Input features used:")
+
+        st.dataframe(
+            pd.DataFrame([result["input"]]),
+            hide_index=True,
+            width="stretch",
+        )
+
+        show_clinical_explanations(result["input"])
 
 def show_clinical_explanations(input_values):
     try:

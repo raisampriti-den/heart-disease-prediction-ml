@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #09131e;
+  --color-navy-900: #0d1b2a;
+  --color-navy-800: #16283d;
+  --color-navy-700: #233b56;
+  --color-navy-600: #3d5673;
+  --color-ivory-50: #fdfbfa;
+  --color-ivory-100: #faf7f4;
+  --color-ivory-200: #f2ebe4;
+  --color-ivory-300: #e5dbd1;
+  --color-blush-100: #fcebef;
+  --color-blush-200: #f7d6dc;
+  --color-blush-300: #f4b6c2;
+  --color-coral-400: #f58d84;
+  --color-coral-500: #ee6f68;
+  --color-coral-600: #d9524c;
+  --color-teal-300: #87c4c1;
+  --color-teal-400: #63aeab;
+  --color-teal-500: #4d9e9b;
+  --color-teal-600: #397d7a;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #faf7f4;
+    color: #0d1b2a;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Signature gentle lub-dub heartbeat animation for the brand motif */
+@keyframes cv-lub-dub {
+  0%, 100% {
+    transform: scale(1);
+  }
+  10% {
+    transform: scale(1.13);
+  }
+  20% {
+    transform: scale(1.01);
+  }
+  30% {
+    transform: scale(1.09);
+  }
+  44% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cv-ring-expand {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+@keyframes cv-ecg-dash {
+  from {
+    stroke-dashoffset: 320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cv-float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.cv-heartbeat {
+  animation: cv-lub-dub 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: center;
+}
+
+.cv-heartbeat-soft {
+  animation: cv-lub-dub 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: center;
+}
+
+.cv-ring-pulse {
+  animation: cv-ring-expand 2.3s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transform-origin: center;
+}
+
+.cv-ecg-travel {
+  stroke-dasharray: 320;
+  animation: cv-ecg-dash 2.8s linear infinite;
+}
+
+.cv-float {
+  animation: cv-float-gentle 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-heartbeat,
+  .cv-heartbeat-soft,
+  .cv-ring-pulse,
+  .cv-ecg-travel,
+  .cv-float {
+    animation: none;
+  }
+}
+
+/* Soft subtle scrollbars inside data views */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f2ebe4;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbbdb0;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a9988a;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

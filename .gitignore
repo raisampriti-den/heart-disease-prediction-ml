@@ -3,6 +3,12 @@ __pycache__/
 .venv/
 venv/
 .env
+# Local datasets, trained models, and patient MRI uploads
+heart_cleveland_upload.csv
+*.joblib
+*.pth
+*.h5
+*.hdf5
 ACDC_preprocessed/
 acdc_segmentation.pth
 acdc_segmentation_pilot.pth

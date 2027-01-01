@@ -8,3 +8,8 @@ scipy
 streamlit
 torch
 psutil
+fastapi
+uvicorn
+python-multipart
+httpx
+pydantic>=2

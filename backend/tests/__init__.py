@@ -1,0 +1,1 @@
+"""FastAPI backend smoke tests."""

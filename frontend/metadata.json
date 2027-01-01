@@ -1,0 +1,6 @@
+{
+  "name": "CardioVision",
+  "description": "AI-powered cardiac analysis interface connecting clinical Logistic Regression and ACDC U-Net MRI segmentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

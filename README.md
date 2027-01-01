@@ -315,6 +315,58 @@ for dataset access and citation requirements.
 - Scikit-learn
 - Git and GitHub
 
+## Local FastAPI backend
+
+The independent backend lives in `backend/` and loads the existing saved
+Logistic Regression pipeline and best ACDC U-Net checkpoint at startup. It
+does not train either model. Supported routes are `GET /health`,
+`GET /api/models/info`, `POST /api/clinical/predict`, `POST /api/mri/segment`,
+and `POST /api/combined/report`. Interactive request and response schemas are
+available from `/docs` after the server starts.
+
+The MRI endpoint accepts `.h5` and `.hdf5` files containing a three-dimensional
+`image` dataset. DICOM, NIfTI, JPG, and PNG uploads are not supported. The
+clinical endpoint accepts human-readable answers for `sex`, `cp`, `fbs`,
+`restecg`, `exang`, `slope`, and `ca`, and also accepts their legacy integer
+codes. The API converts either form to the same numeric feature values in the
+existing pipeline order. `/api/models/info` provides field labels, descriptions,
+units, category options, and the internal mappings. Local `thal` values 0, 1,
+and 2 remain numeric because their transformation provenance is not
+independently verified; no written `thal` categories are accepted.
+
+The mapping check reads category values from the local CSV and checks the
+fitted OneHotEncoder categories. In the existing Logistic Regression pipeline,
+`ca` is kept in the numerical scaling branch, so its selected count is passed
+through as the same integer value and the trained preprocessing is unchanged.
+The API schema examples in `/docs` include both readable and legacy numeric
+request payloads.
+
+Install only the missing API/test packages into the selected environment:
+
+```bash
+python -m pip install "pydantic>=2" fastapi uvicorn python-multipart httpx
+```
+
+Run from the project root:
+
+```bash
+python -m uvicorn backend.main:app --reload --port 8000
+```
+
+Then open `http://localhost:8000/health` or `http://localhost:8000/docs`.
+The default CORS allowlist is limited to local Vite origins. Set
+`CARDIOVISION_CORS_ORIGINS` to a comma-separated list of exact frontend origins
+when integrating another local or deployed frontend; do not use `*` for
+production. Uploaded MRI data is processed in a temporary file and deleted
+after the request. The API is for research/education only and is not a
+diagnostic service.
+
+Run the backend smoke tests after installing the listed dependencies:
+
+```bash
+python -m unittest backend.tests.test_api -v
+```
+
 ## Disclaimer
 This is an educational machine learning project, not a clinically validated diagnostic tool. Its predictions should not be used for medical decisions.
 
