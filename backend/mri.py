@@ -15,9 +15,11 @@ def validate_hdf5_volume(path: str) -> np.ndarray:
 
     try:
         with h5py.File(path, "r") as h5_file:
-            if "image" not in h5_file or not isinstance(h5_file["image"], h5py.Dataset):
+            if "image" not in h5_file:
                 raise ValueError("HDF5 input must contain an `image` dataset.")
             image_dataset = h5_file["image"]
+            if not isinstance(image_dataset, h5py.Dataset):
+                raise ValueError("HDF5 input must contain an `image` dataset.")
             shape = image_dataset.shape
             if len(shape) != 3 or any(int(dimension) <= 0 for dimension in shape):
                 raise ValueError("The `image` dataset must be a non-empty (slices, height, width) volume.")
@@ -82,7 +84,12 @@ def segment_volume(registry, volume: np.ndarray) -> dict:
     with torch.inference_mode():
         for start in range(0, volume.shape[0], MRI_BATCH_SIZE):
             image_batch = volume[start:start + MRI_BATCH_SIZE]
-            tensors = [preprocess_slice(image_slice) for image_slice in image_batch]
+            tensors: list[torch.Tensor] = []
+            for image_slice in image_batch:
+                tensor = preprocess_slice(image_slice)
+                if not isinstance(tensor, torch.Tensor):
+                    raise TypeError("Image-only preprocessing unexpectedly returned a label tensor.")
+                tensors.append(tensor)
             batch = torch.stack(tensors)
             probabilities = torch.softmax(model(batch), dim=1)
             confidence, labels = probabilities.max(dim=1)
