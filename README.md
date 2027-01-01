@@ -377,18 +377,18 @@ explicitly re-includes the required local assets in the Cloud Build source.
 Do not commit the models or patient MRI files.
 
 After installing the Google Cloud CLI and authenticating with an account that
-can access project `plucky-day-519515-f2`, check billing and enable the required
+can access project `cardiovision-519515`, check billing and enable the required
 APIs:
 
 ```powershell
-gcloud config set project plucky-day-519515-f2
-gcloud billing projects describe plucky-day-519515-f2
+gcloud config set project cardiovision-519515
+gcloud billing projects describe cardiovision-519515
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
 ```
 
 If billing is disabled, link an existing billing account in Cloud Console
 under **Billing > My projects** or with
-`gcloud billing projects link plucky-day-519515-f2 --billing-account=EXISTING_BILLING_ACCOUNT_ID`.
+`gcloud billing projects link cardiovision-519515 --billing-account=EXISTING_BILLING_ACCOUNT_ID`.
 Linking billing can incur charges; do not activate a trial or link an account
 without approval.
 
@@ -397,7 +397,7 @@ Deploy from the project root to Mumbai (`asia-south1`):
 ```powershell
 gcloud run deploy cardiovision-api `
   --source . `
-  --project plucky-day-519515-f2 `
+  --project cardiovision-519515 `
   --region asia-south1 `
   --memory 2Gi `
   --cpu 2 `
