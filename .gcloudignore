@@ -1,0 +1,9 @@
+#!include:.gitignore
+.git/
+frontend/
+backend/tests/
+!heart_cleveland_upload.csv
+!heart_disease_logistic_model.joblib
+!acdc_segmentation_best.pth
+!acdc_segmentation_config.json
+!acdc_training.py

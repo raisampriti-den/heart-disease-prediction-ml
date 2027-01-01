@@ -367,6 +367,59 @@ Run the backend smoke tests after installing the listed dependencies:
 python -m unittest backend.tests.test_api -v
 ```
 
+### Deploy the backend to Google Cloud Run
+
+The root `Dockerfile` builds only the FastAPI backend and its runtime assets.
+The Logistic Regression joblib, ACDC checkpoint, Cleveland CSV, ACDC config,
+and `acdc_training.py` must be present in the project root when building. The
+model files and CSV are intentionally excluded from Git; `.gcloudignore`
+explicitly re-includes the required local assets in the Cloud Build source.
+Do not commit the models or patient MRI files.
+
+After installing the Google Cloud CLI and authenticating with an account that
+can access project `plucky-day-519515-f2`, check billing and enable the required
+APIs:
+
+```powershell
+gcloud config set project plucky-day-519515-f2
+gcloud billing projects describe plucky-day-519515-f2
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+```
+
+If billing is disabled, link an existing billing account in Cloud Console
+under **Billing > My projects** or with
+`gcloud billing projects link plucky-day-519515-f2 --billing-account=EXISTING_BILLING_ACCOUNT_ID`.
+Linking billing can incur charges; do not activate a trial or link an account
+without approval.
+
+Deploy from the project root to Mumbai (`asia-south1`):
+
+```powershell
+gcloud run deploy cardiovision-api `
+  --source . `
+  --project plucky-day-519515-f2 `
+  --region asia-south1 `
+  --memory 2Gi `
+  --cpu 2 `
+  --concurrency 1 `
+  --min 0 `
+  --max 2 `
+  --timeout 300 `
+  --no-allow-unauthenticated
+```
+
+`--source .` uses Google Cloud Build and the root Dockerfile; Docker Desktop is
+not required. The service remains private, scales to zero, and is limited to
+two instances with one concurrent request per instance. Do not replace
+`--no-allow-unauthenticated` with `--allow-unauthenticated` without an explicit
+access-control decision: this API has no application-level authentication.
+The default CORS allowlist remains local-only until a production frontend
+origin is explicitly configured. CORS is not authentication.
+
+When deployment completes, use the service URL printed by `gcloud` to check
+`/health` and `/docs`. The health response should report both saved models as
+available.
+
 ## Disclaimer
 This is an educational machine learning project, not a clinically validated diagnostic tool. Its predictions should not be used for medical decisions.
 
