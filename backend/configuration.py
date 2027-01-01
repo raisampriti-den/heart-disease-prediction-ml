@@ -5,11 +5,10 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-ASSET_ROOT = Path(os.getenv("CARDIOVISION_ASSET_DIR", str(PROJECT_ROOT))).resolve()
-LOGISTIC_MODEL_PATH = ASSET_ROOT / "heart_disease_logistic_model.joblib"
-RANDOM_FOREST_MODEL_PATH = ASSET_ROOT / "heart_disease_random_forest.joblib"
-ACDC_CHECKPOINT_PATH = ASSET_ROOT / "acdc_segmentation_best.pth"
-ACDC_CONFIG_PATH = ASSET_ROOT / "acdc_segmentation_config.json"
+LOGISTIC_MODEL_PATH = PROJECT_ROOT / "heart_disease_logistic_model.joblib"
+RANDOM_FOREST_MODEL_PATH = PROJECT_ROOT / "heart_disease_random_forest.joblib"
+ACDC_CHECKPOINT_PATH = PROJECT_ROOT / "acdc_segmentation_best.pth"
+ACDC_CONFIG_PATH = PROJECT_ROOT / "acdc_segmentation_config.json"
 
 MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 MAX_MRI_PIXELS = 20_000_000

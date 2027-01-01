@@ -1,7 +1,5 @@
 """Load the existing local models once when the FastAPI application starts."""
 
-import os
-import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,7 +9,6 @@ from backend.configuration import (
     ACDC_CHECKPOINT_PATH,
     ACDC_CONFIG_PATH,
     CATEGORICAL_OPTIONS,
-    ASSET_ROOT,
     FEATURE_NAMES,
     LOGISTIC_MODEL_PATH,
     RANDOM_FOREST_MODEL_PATH,
@@ -29,41 +26,6 @@ class ModelRegistry:
     mri_config: dict | None = None
     mri_error: str | None = None
     mri_checkpoint: str | None = None
-
-
-def ensure_model_assets() -> None:
-    """Fetch missing model files from a private Hub repo when configured."""
-    asset_paths = (LOGISTIC_MODEL_PATH, ACDC_CHECKPOINT_PATH, ACDC_CONFIG_PATH)
-    missing_paths = [path for path in asset_paths if not path.is_file()]
-    if not missing_paths:
-        return
-
-    repo_id = os.getenv("CARDIOVISION_HF_ASSET_REPO")
-    revision = os.getenv("CARDIOVISION_HF_ASSET_REVISION")
-    token = os.getenv("HF_TOKEN")
-    if not repo_id or not revision or not token:
-        raise RuntimeError(
-            "Missing model assets. Configure CARDIOVISION_HF_ASSET_REPO, "
-            "CARDIOVISION_HF_ASSET_REVISION, and the HF_TOKEN secret."
-        )
-    if re.fullmatch(r"[0-9a-f]{40}", revision) is None:
-        raise RuntimeError("CARDIOVISION_HF_ASSET_REVISION must be a 40-character commit SHA.")
-
-    from huggingface_hub import HfApi, hf_hub_download
-
-    if not HfApi(token=token).model_info(repo_id, revision=revision).private:
-        raise RuntimeError("CardioVision model assets must be stored in a private Hugging Face repository.")
-
-    ASSET_ROOT.mkdir(parents=True, exist_ok=True)
-    for path in missing_paths:
-        hf_hub_download(
-            repo_id=repo_id,
-            filename=path.name,
-            repo_type="model",
-            revision=revision,
-            token=token,
-            local_dir=str(ASSET_ROOT),
-        )
 
 
 def load_models() -> ModelRegistry:

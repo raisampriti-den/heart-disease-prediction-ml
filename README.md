@@ -1,17 +1,3 @@
----
-title: CardioVision FastAPI
-emoji: 🫀
-colorFrom: red
-colorTo: pink
-sdk: docker
-app_port: 7860
-short_description: Research-only clinical classification and cardiac MRI segmentation API
-tags:
-  - fastapi
-  - docker
-  - pytorch
----
-
 # Heart Disease Prediction Using Machine Learning
 
 ## Overview
@@ -381,46 +367,68 @@ Run the backend smoke tests after installing the listed dependencies:
 python -m unittest backend.tests.test_api -v
 ```
 
-### Deploy the backend to Hugging Face Spaces
+### Deploy the backend to Google Cloud Run
 
-The root `Dockerfile` is configured for a Docker Space on port 7860. It installs
-CPU-only PyTorch, runs the existing FastAPI application, and health-checks that
-both required models loaded. Model weights and the ACDC config are fetched at
-startup from a **private Hugging Face model repository**. The repository must
-contain `heart_disease_logistic_model.joblib`, `acdc_segmentation_best.pth`,
-and `acdc_segmentation_config.json`. Runtime checks reject a public asset
-repository. Never put a Hugging Face token or model files in source control.
+The root `Dockerfile` builds only the FastAPI backend and its runtime assets.
+The Logistic Regression joblib, ACDC checkpoint, Cleveland CSV, ACDC config,
+and `acdc_training.py` must be present in the project root when building. The
+`.gcloudignore` explicitly includes those runtime assets in the Cloud Build
+source. The raw MRI volumes are not needed for this build and should not be
+included.
 
-When setting up an approved Space, configure the non-sensitive variable
-`CARDIOVISION_HF_ASSET_REPO` to the private repository ID and
-`CARDIOVISION_HF_ASSET_REVISION` to its immutable 40-character commit SHA.
-Add a read-scoped `HF_TOKEN` as a Space secret. Configure
-`CARDIOVISION_CORS_ORIGINS` with the exact production Vercel origin; CORS is
-not authentication. The Cleveland CSV and MRI datasets are not copied into the
-Docker build or needed by the production backend.
+After installing the Google Cloud CLI and authenticating with an account that
+can access project `cardiovision-519515`, check billing and enable the required
+APIs:
 
-The documented CPU Basic hardware is 2 vCPU, 16 GB RAM, and 50 GB
-non-persistent disk, with no hourly compute charge. Free CPU Spaces sleep after
-48 hours of inactivity. Hugging Face currently requires a paid plan to create
-a Docker Space, even when using CPU Basic. Its public ingress upload limit
-must be confirmed with an approved live test; the API itself accepts at most
-64 MiB and 20 million MRI pixels. A public Space exposes the API to the
-internet; CORS does not restrict non-browser clients, and the API has no
-application-level authentication.
+```powershell
+gcloud config set project cardiovision-519515
+gcloud billing projects describe cardiovision-519515
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+```
+
+If billing is disabled, link an existing billing account in Cloud Console
+under **Billing > My projects** or with
+`gcloud billing projects link cardiovision-519515 --billing-account=EXISTING_BILLING_ACCOUNT_ID`.
+Linking billing can incur charges; do not activate a trial or link an account
+without approval.
+
+Deploy from the project root to Mumbai (`asia-south1`):
+
+```powershell
+gcloud run deploy cardiovision-api `
+  --source . `
+  --project cardiovision-519515 `
+  --region asia-south1 `
+  --memory 2Gi `
+  --cpu 2 `
+  --concurrency 1 `
+  --min 0 `
+  --max 2 `
+  --timeout 300 `
+  --no-allow-unauthenticated
+```
+
+`--source .` uses Google Cloud Build and the root Dockerfile; Docker Desktop is
+not required. The service remains private, scales to zero, and is limited to
+two instances with one concurrent request per instance. Do not replace
+`--no-allow-unauthenticated` with `--allow-unauthenticated` without an explicit
+access-control decision: this API has no application-level authentication.
+The default CORS allowlist remains local-only until a production frontend
+origin is explicitly configured. CORS is not authentication.
+
+When deployment completes, use the service URL printed by `gcloud` to check
+`/health` and `/docs`. The health response should report both saved models as
+available.
 
 ### Deploy the frontend to Vercel
 
 Configure the Vercel project with root directory `frontend`, framework preset
 Vite, build command `npm run build`, and output directory `dist`. Set
-`VITE_API_BASE_URL` to the deployed Hugging Face Space URL before building.
-After the Vercel domain is assigned, add that exact origin to the Space's
+`VITE_API_BASE_URL` to the deployed FastAPI backend URL before building. After
+the Vercel domain is assigned, add that exact origin to the backend's
 `CARDIOVISION_CORS_ORIGINS` variable. The frontend keeps its loopback default
 for development only; a production build without `VITE_API_BASE_URL` reports a
 configuration error rather than calling localhost.
-
-Deployment and asset-upload steps are intentionally not performed here. Wait
-for explicit approval before creating the Space, uploading private assets,
-connecting GitHub to Vercel, or publishing either app.
 
 ## Disclaimer
 This is an educational machine learning project, not a clinically validated diagnostic tool. Its predictions should not be used for medical decisions.

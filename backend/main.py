@@ -18,14 +18,13 @@ from backend.configuration import (
     MAX_UPLOAD_BYTES,
     THAL_MAPPING_STATUS,
 )
-from backend.model_loader import ModelRegistry, ensure_model_assets, load_models
+from backend.model_loader import ModelRegistry, load_models
 from backend.mri import segment_volume, validate_hdf5_volume
 from backend.schemas import ClinicalInput
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    ensure_model_assets()
     app.state.models = load_models()
     yield
 

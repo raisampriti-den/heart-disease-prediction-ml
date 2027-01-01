@@ -114,7 +114,7 @@ export function BackendStatusBanner({
             type="url"
             value={draftUrl}
             onChange={(e) => setDraftUrl(e.target.value)}
-            placeholder={import.meta.env.DEV ? 'http://127.0.0.1:8000' : 'https://your-backend.hf.space'}
+            placeholder={import.meta.env.DEV ? 'http://127.0.0.1:8000' : 'https://your-backend.example'}
             className="flex-1 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-[#D8CEC3] text-[#0D1B2A] focus:outline-none focus:ring-2 focus:ring-[#4D9E9B]/50"
           />
           <div className="flex items-center gap-2 shrink-0">
