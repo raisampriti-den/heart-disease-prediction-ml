@@ -18,8 +18,7 @@ export { ACCEPTED_MRI_EXTENSIONS, isValidHdf5FileName };
 
 const STORAGE_KEY = 'cardiovision_api_base_url';
 const DEFAULT_API_BASE_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-  'http://127.0.0.1:8000';
+  import.meta.env?.VITE_API_BASE_URL || (import.meta.env?.DEV ? 'http://127.0.0.1:8000' : '');
 
 export function getApiBaseUrl(): string {
   try {
@@ -34,7 +33,7 @@ export function getApiBaseUrl(): string {
 }
 
 export function setApiBaseUrl(nextUrl: string): string {
-  const cleaned = nextUrl.trim().replace(/\/+$/, '') || 'http://127.0.0.1:8000';
+  const cleaned = nextUrl.trim().replace(/\/+$/, '') || DEFAULT_API_BASE_URL;
   try {
     window.localStorage.setItem(STORAGE_KEY, cleaned);
   } catch {
@@ -102,6 +101,14 @@ async function requestJson(
   timeoutMs = 15000,
 ): Promise<unknown> {
   const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new CardioApiError(
+      'API base URL is not configured. Set VITE_API_BASE_URL to your FastAPI backend URL.',
+      path,
+      undefined,
+      true,
+    );
+  }
   const url = `${baseUrl}${path}`;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);

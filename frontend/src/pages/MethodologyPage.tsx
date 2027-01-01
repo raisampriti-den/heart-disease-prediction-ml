@@ -144,8 +144,8 @@ export function MethodologyPage() {
         </div>
         <p className="text-sm text-[#4C6278] max-w-2xl">
           Configure <span className="font-mono text-xs text-[#0D1B2A]">VITE_API_BASE_URL</span> or
-          adjust the base URL directly inside the connection banner. Default target:{' '}
-          <span className="font-mono text-xs text-[#0D1B2A]">http://127.0.0.1:8000</span>.
+          adjust the base URL directly inside the connection banner. Production deployments must
+          set this variable to the deployed FastAPI URL.
         </p>
 
         <div className="overflow-x-auto">

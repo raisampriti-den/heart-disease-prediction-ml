@@ -5,11 +5,11 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CLINICAL_DATA_PATH = PROJECT_ROOT / "heart_cleveland_upload.csv"
-LOGISTIC_MODEL_PATH = PROJECT_ROOT / "heart_disease_logistic_model.joblib"
-RANDOM_FOREST_MODEL_PATH = PROJECT_ROOT / "heart_disease_random_forest.joblib"
-ACDC_CHECKPOINT_PATH = PROJECT_ROOT / "acdc_segmentation_best.pth"
-ACDC_CONFIG_PATH = PROJECT_ROOT / "acdc_segmentation_config.json"
+ASSET_ROOT = Path(os.getenv("CARDIOVISION_ASSET_DIR", str(PROJECT_ROOT))).resolve()
+LOGISTIC_MODEL_PATH = ASSET_ROOT / "heart_disease_logistic_model.joblib"
+RANDOM_FOREST_MODEL_PATH = ASSET_ROOT / "heart_disease_random_forest.joblib"
+ACDC_CHECKPOINT_PATH = ASSET_ROOT / "acdc_segmentation_best.pth"
+ACDC_CONFIG_PATH = ASSET_ROOT / "acdc_segmentation_config.json"
 
 MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 MAX_MRI_PIXELS = 20_000_000
@@ -29,7 +29,7 @@ FEATURE_NAMES = (
     "age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
     "thalach", "exang", "oldpeak", "slope", "ca", "thal",
 )
-CATEGORICAL_FEATURES = ("sex", "cp", "fbs", "restecg", "exang", "slope", "ca", "thal")
+THAL_NUMERIC_CODES = (0, 1, 2)
 
 # Verified Cleveland meanings paired with the exact integer values present in
 # this project's CSV and accepted by the fitted model. `thal` is deliberately

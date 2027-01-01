@@ -1,5 +1,7 @@
 """Load the existing local models once when the FastAPI application starts."""
 
+import os
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -8,12 +10,12 @@ import joblib
 from backend.configuration import (
     ACDC_CHECKPOINT_PATH,
     ACDC_CONFIG_PATH,
-    CATEGORICAL_FEATURES,
     CATEGORICAL_OPTIONS,
-    CLINICAL_DATA_PATH,
+    ASSET_ROOT,
     FEATURE_NAMES,
     LOGISTIC_MODEL_PATH,
     RANDOM_FOREST_MODEL_PATH,
+    THAL_NUMERIC_CODES,
 )
 
 
@@ -29,6 +31,41 @@ class ModelRegistry:
     mri_checkpoint: str | None = None
 
 
+def ensure_model_assets() -> None:
+    """Fetch missing model files from a private Hub repo when configured."""
+    asset_paths = (LOGISTIC_MODEL_PATH, ACDC_CHECKPOINT_PATH, ACDC_CONFIG_PATH)
+    missing_paths = [path for path in asset_paths if not path.is_file()]
+    if not missing_paths:
+        return
+
+    repo_id = os.getenv("CARDIOVISION_HF_ASSET_REPO")
+    revision = os.getenv("CARDIOVISION_HF_ASSET_REVISION")
+    token = os.getenv("HF_TOKEN")
+    if not repo_id or not revision or not token:
+        raise RuntimeError(
+            "Missing model assets. Configure CARDIOVISION_HF_ASSET_REPO, "
+            "CARDIOVISION_HF_ASSET_REVISION, and the HF_TOKEN secret."
+        )
+    if re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+        raise RuntimeError("CARDIOVISION_HF_ASSET_REVISION must be a 40-character commit SHA.")
+
+    from huggingface_hub import HfApi, hf_hub_download
+
+    if not HfApi(token=token).model_info(repo_id, revision=revision).private:
+        raise RuntimeError("CardioVision model assets must be stored in a private Hugging Face repository.")
+
+    ASSET_ROOT.mkdir(parents=True, exist_ok=True)
+    for path in missing_paths:
+        hf_hub_download(
+            repo_id=repo_id,
+            filename=path.name,
+            repo_type="model",
+            revision=revision,
+            token=token,
+            local_dir=str(ASSET_ROOT),
+        )
+
+
 def load_models() -> ModelRegistry:
     """Load the fitted Logistic Regression and best ACDC models, without training."""
     registry = ModelRegistry()
@@ -41,18 +78,11 @@ def load_models() -> ModelRegistry:
         actual_order = list(clinical_model.feature_names_in_)
         if actual_order != list(FEATURE_NAMES):
             raise ValueError("Saved Logistic Regression feature order does not match the API schema.")
-        if not CLINICAL_DATA_PATH.is_file():
-            raise FileNotFoundError("Cleveland CSV was not found for category validation.")
-        import pandas as pd
-
-        frame = pd.read_csv(CLINICAL_DATA_PATH)
         registry.category_values = {
-            name: sorted(int(value) for value in frame[name].dropna().unique())
-            for name in CATEGORICAL_FEATURES
+            feature: sorted(set(label_to_code.values()))
+            for feature, label_to_code in CATEGORICAL_OPTIONS.items()
         }
-        for feature, label_to_code in CATEGORICAL_OPTIONS.items():
-            if sorted(set(label_to_code.values())) != registry.category_values[feature]:
-                raise ValueError(f"Configured {feature} labels do not match the local CSV codes.")
+        registry.category_values["thal"] = list(THAL_NUMERIC_CODES)
 
         preprocessor = clinical_model.named_steps["preprocessor"]
         categorical_transformer = next(item for item in preprocessor.transformers_ if item[0] == "categorical")
@@ -64,7 +94,7 @@ def load_models() -> ModelRegistry:
         }
         for feature, category_values in fitted_categories.items():
             if category_values != registry.category_values[feature]:
-                raise ValueError(f"Fitted preprocessing codes for {feature} do not match the local CSV.")
+                raise ValueError(f"Fitted preprocessing codes for {feature} do not match the API configuration.")
         numerical_transformer = next(item for item in preprocessor.transformers_ if item[0] == "numerical")
         if "ca" not in numerical_transformer[2]:
             raise ValueError("The fitted Logistic Regression preprocessing no longer has ca in its numerical branch.")

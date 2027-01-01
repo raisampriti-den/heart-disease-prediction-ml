@@ -9,6 +9,14 @@ ACDC_preprocessed/
 acdc_evaluation_outputs/
 *.h5
 *.hdf5
+*.joblib
+*.pth
+*.csv
+.env
+.env.*
+**/.env
+**/.env.*
+acdc_segmentation_config.json
 acdc_segmentation.pth
 acdc_segmentation_pilot.pth
 acdc_segmentation_latest.pth

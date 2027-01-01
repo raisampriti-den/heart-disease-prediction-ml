@@ -1,7 +1,10 @@
 """Local API integration tests (inference only; no model training)."""
 
 import json
+import os
+import sys
 import tempfile
+from types import ModuleType, SimpleNamespace
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -13,7 +16,7 @@ from fastapi.testclient import TestClient
 from backend import main as api
 from backend.clinical import normalize_clinical_input, predict_clinical
 from backend.configuration import CATEGORICAL_OPTIONS, FEATURE_NAMES
-from backend.model_loader import load_models
+from backend.model_loader import ensure_model_assets, load_models
 from backend.schemas import ClinicalInput
 
 
@@ -191,7 +194,6 @@ class CardioVisionApiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_folder:
             missing = Path(temporary_folder) / "missing"
             with patch("backend.model_loader.LOGISTIC_MODEL_PATH", missing), \
-                 patch("backend.model_loader.CLINICAL_DATA_PATH", missing), \
                  patch("backend.model_loader.ACDC_CHECKPOINT_PATH", missing), \
                  patch("backend.model_loader.ACDC_CONFIG_PATH", missing):
                 registry = load_models()
@@ -199,6 +201,89 @@ class CardioVisionApiTests(unittest.TestCase):
         self.assertIsNone(registry.mri_model)
         self.assertIsNotNone(registry.clinical_error)
         self.assertIsNotNone(registry.mri_error)
+
+    def test_missing_model_assets_require_hub_configuration(self):
+        with tempfile.TemporaryDirectory() as temporary_folder:
+            missing = Path(temporary_folder) / "missing"
+            with patch("backend.model_loader.ASSET_ROOT", Path(temporary_folder)), \
+                 patch("backend.model_loader.LOGISTIC_MODEL_PATH", missing), \
+                 patch("backend.model_loader.ACDC_CHECKPOINT_PATH", missing), \
+                 patch("backend.model_loader.ACDC_CONFIG_PATH", missing), \
+                 patch.dict(os.environ, {
+                     "CARDIOVISION_HF_ASSET_REPO": "",
+                     "CARDIOVISION_HF_ASSET_REVISION": "",
+                     "HF_TOKEN": "",
+                 }):
+                with self.assertRaisesRegex(RuntimeError, "CARDIOVISION_HF_ASSET_REVISION"):
+                    ensure_model_assets()
+
+    def test_model_assets_must_come_from_a_private_hub_repo(self):
+        hub_module = ModuleType("huggingface_hub")
+        setattr(
+            hub_module,
+            "HfApi",
+            lambda token: SimpleNamespace(
+                model_info=lambda _repo_id, revision: SimpleNamespace(private=False)
+            ),
+        )
+        setattr(
+            hub_module,
+            "hf_hub_download",
+            lambda **_kwargs: self.fail("Public assets must not be downloaded."),
+        )
+
+        with tempfile.TemporaryDirectory() as temporary_folder:
+            missing = Path(temporary_folder) / "missing"
+            with patch("backend.model_loader.ASSET_ROOT", Path(temporary_folder)), \
+                 patch("backend.model_loader.LOGISTIC_MODEL_PATH", missing), \
+                 patch("backend.model_loader.ACDC_CHECKPOINT_PATH", missing), \
+                 patch("backend.model_loader.ACDC_CONFIG_PATH", missing), \
+                 patch.dict(os.environ, {
+                     "CARDIOVISION_HF_ASSET_REPO": "owner/public-model",
+                     "CARDIOVISION_HF_ASSET_REVISION": "0" * 40,
+                     "HF_TOKEN": "test-token",
+                 }), \
+                 patch.dict(sys.modules, {"huggingface_hub": hub_module}):
+                with self.assertRaisesRegex(RuntimeError, "private"):
+                    ensure_model_assets()
+
+    def test_private_assets_are_downloaded_at_a_pinned_revision(self):
+        downloaded = []
+        hub_module = ModuleType("huggingface_hub")
+        setattr(
+            hub_module,
+            "HfApi",
+            lambda token: SimpleNamespace(
+                model_info=lambda _repo_id, revision: SimpleNamespace(private=True)
+            ),
+        )
+
+        def fake_download(**kwargs):
+            downloaded.append(kwargs)
+            destination = Path(kwargs["local_dir"]) / kwargs["filename"]
+            destination.write_bytes(b"test")
+            return str(destination)
+
+        setattr(hub_module, "hf_hub_download", fake_download)
+        revision = "0" * 40
+
+        with tempfile.TemporaryDirectory() as temporary_folder:
+            asset_root = Path(temporary_folder)
+            with patch("backend.model_loader.ASSET_ROOT", asset_root), \
+                 patch("backend.model_loader.LOGISTIC_MODEL_PATH", asset_root / "heart_disease_logistic_model.joblib"), \
+                 patch("backend.model_loader.ACDC_CHECKPOINT_PATH", asset_root / "acdc_segmentation_best.pth"), \
+                 patch("backend.model_loader.ACDC_CONFIG_PATH", asset_root / "acdc_segmentation_config.json"), \
+                 patch.dict(os.environ, {
+                     "CARDIOVISION_HF_ASSET_REPO": "owner/private-model",
+                     "CARDIOVISION_HF_ASSET_REVISION": revision,
+                     "HF_TOKEN": "test-token",
+                 }), \
+                 patch.dict(sys.modules, {"huggingface_hub": hub_module}):
+                ensure_model_assets()
+
+        self.assertEqual(len(downloaded), 3)
+        self.assertTrue(all(item["revision"] == revision for item in downloaded))
+        self.assertTrue(all(item["repo_type"] == "model" for item in downloaded))
 
 
 if __name__ == "__main__":

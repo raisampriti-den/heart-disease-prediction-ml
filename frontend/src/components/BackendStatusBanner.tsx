@@ -69,7 +69,9 @@ export function BackendStatusBanner({
                 {isConnected
                   ? 'Live predictions, MRI segmentation, and model metrics will come directly from your Python service.'
                   : error ||
-                    'Start your local FastAPI server (uvicorn) with CORS enabled for this origin. CardioVision never fabricates predictions or MRI results.'}
+                    (import.meta.env.DEV
+                      ? 'Start your local FastAPI server (uvicorn) with CORS enabled for this origin. CardioVision never fabricates predictions or MRI results.'
+                      : 'Set VITE_API_BASE_URL to your deployed FastAPI backend and allow this frontend origin in backend CORS. CardioVision never fabricates predictions or MRI results.')}
               </p>
             )}
           </div>
@@ -112,7 +114,7 @@ export function BackendStatusBanner({
             type="url"
             value={draftUrl}
             onChange={(e) => setDraftUrl(e.target.value)}
-            placeholder="http://127.0.0.1:8000"
+            placeholder={import.meta.env.DEV ? 'http://127.0.0.1:8000' : 'https://your-backend.hf.space'}
             className="flex-1 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-[#D8CEC3] text-[#0D1B2A] focus:outline-none focus:ring-2 focus:ring-[#4D9E9B]/50"
           />
           <div className="flex items-center gap-2 shrink-0">
